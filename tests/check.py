@@ -18,7 +18,7 @@ for p in pages:
     defs=set(re.findall(r'function\s+(\w+)\s*\(',s))
     for h in re.findall(r'''on(?:click|change|input)=\\?["']\s*(\w+)\(''',s):
         if h not in defs: bad.append(f'{p}: 단추가 부르는 함수 {h}() 가 없어요')
-for p in ['strength.js','config.js','sw.js','shell/Code.gs','registry/Code.gs']:
+for p in ['strength.js','config.js','cloud.js','sw.js','shell/Code.gs','registry/Code.gs']:
     f=f'{T}/{p.replace("/","_")}.js'; open(f,'w',encoding='utf8').write(rd(p)); files.append((f,p))
 # 1) 문법 (따옴표·괄호 짝 포함)
 for f,p in files:
@@ -27,7 +27,7 @@ for f,p in files:
 # 2) 없는 함수·변수 부르기 (eslint no-undef) — 처음 한 번은 검사 도구를 받아 옴
 if not os.path.isdir(HERE+'/node_modules/eslint'): subprocess.run(['npm','i','-s'],cwd=HERE)
 cfg=f'''const g=require("globals");
-const own={{STR:"readonly",qrcode:"readonly",REGISTRY_URL:"readonly",AI_CONFIG:"readonly"}};
+const own={{CLOUD:"readonly",STR:"readonly",qrcode:"readonly",REGISTRY_URL:"readonly",AI_CONFIG:"readonly"}};
 const gas={{}}; ["SpreadsheetApp","CacheService","PropertiesService","LockService","Utilities","ContentService","HtmlService","UrlFetchApp","ScriptApp","Session","Logger"].forEach(k=>gas[k]="readonly");
 module.exports=[{{files:["**/*.js"],languageOptions:{{ecmaVersion:2022,sourceType:"script",globals:{{...g.browser,...g.serviceworker,...own,...gas}}}},rules:{{"no-undef":"error"}}}}];'''
 open(HERE+'/eslint.config.js','w').write(cfg)

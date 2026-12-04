@@ -154,17 +154,23 @@
 
 <script src="config.js"></script>
 <script src="strength.js"></script>
+<script src="cloud.js"></script>
 <script>
 var KEY_NAME='7942_key';
 /* ───── 연결 (GitHub 화면 ↔ 선생님 시트 껍데기) ───── */
-var APP_VER='2.7.5', NEED_SHELL=1;
+var APP_VER='2.8.0', NEED_SHELL=1;
 var Q=new URLSearchParams(location.search);
 var DEMO_MODE=Q.has('demo');
 var IS_GAS=!DEMO_MODE;
 function keyFrom(s){ s=String(s||'').trim(); var m=s.match(/\/s\/([A-Za-z0-9_-]{20,})\/(exec|dev)/); if(m) return m[1]; return /^[A-Za-z0-9_-]{20,}$/.test(s)?s:''; }
 function lsSet(k,v){ try{ if(v==null) localStorage.removeItem(k); else localStorage.setItem(k,v); }catch(e){} }
 function lsGet(k){ try{ return localStorage.getItem(k)||''; }catch(e){ return ''; } }
-function apiKey(){ var k=keyFrom(Q.get('k')); if(k){ lsSet(KEY_NAME,k); return k; } return keyFrom(lsGet(KEY_NAME)); }
+/* 구글 로그인 방식 반: 주소가 ?f=반코드#주소열쇠 — 열쇠는 이 기기에만 두고 주소창에서는 지워요 */
+(function(){ if(!window.CLOUD) return; var f=Q.get('f'), h=location.hash.slice(1);
+  if(f){ if(/^[a-z0-9]{8}$/.test(f)&&h){ CLOUD.stuSet(f,h); lsSet(KEY_NAME,null); } try{ history.replaceState(null,'',location.pathname); }catch(e){} }
+  else if(keyFrom(Q.get('k'))) CLOUD.stuSet(null); })();
+function SM(){ return !DEMO_MODE && !!window.CLOUD && !!CLOUD.stu(); }
+function apiKey(){ if(SM()) return 'fb-'+CLOUD.stu().c; var k=keyFrom(Q.get('k')); if(k){ lsSet(KEY_NAME,k); return k; } return keyFrom(lsGet(KEY_NAME)); }
 function apiUrl(k){ k=k||apiKey(); return k?'https://script.google.com/macros/s/'+k+'/exec':''; }
 function studentLink(k){ var base=location.href.split('?')[0].split('#')[0].replace(/teacher\.html$/,''); return base+'?k='+(k||apiKey()); }
 function rawCall(url,fn,args){
@@ -176,6 +182,7 @@ function rawCall(url,fn,args){
 function call(fn){
   var args=[].slice.call(arguments,1);
   if(DEMO_MODE) return new Promise(function(res,rej){ setTimeout(function(){ try{ res(JSON.parse(JSON.stringify(DEMO[fn].apply(null,args)))); }catch(e){ rej(e); } },200); });
+  if(SM()) return CLOUD.call(fn,args);
   var u=apiUrl(); if(!u) return Promise.reject(new Error('연결된 시트가 없어요.'));
   return rawCall(u,fn,args);
 }
@@ -257,7 +264,7 @@ function showLogin(msg){
       .catch(function(e){ showLogin(e.message||e); });
   });
   var chg=document.getElementById('chg');
-  if(chg) chg.onclick=function(e){ e.preventDefault(); lsSet(KEY_NAME,null); showClassCode(); };
+  if(chg) chg.onclick=function(e){ e.preventDefault(); if(window.CLOUD) CLOUD.stuSet(null); lsSet(KEY_NAME,null); showClassCode(); };
 }
 
 /* ───── 2. 본인 확인 ───── */

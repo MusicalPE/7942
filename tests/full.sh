@@ -14,6 +14,8 @@ run student-strength python3 tstr.py
 run seats python3 tseat.py
 run seat-ai python3 tseatai.py
 run strength-ai python3 tstrai.py
+run cloud python3 tcloud.py
+grep -q "CLOUD ALL PASS" /tmp/reg_cloud.log || { echo "FAIL cloud (구글 로그인 방식)"; fail=1; }
 (node gasmock.js $ROOT/shell/Code.gs 8799 > /tmp/m1.log 2>&1 &); sleep 1.5
 run friend-submit python3 tsubmit.py
 grep -q "saved responses: 1" /tmp/reg_friend-submit.log || { echo "FAIL friend-submit (저장 안 됨)"; fail=1; }

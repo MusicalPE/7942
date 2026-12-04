@@ -46,6 +46,7 @@
 </div>
 <script src="config.js"></script>
 <script src="strength.js"></script>
+<script src="cloud.js"></script>
 <script>
 window.addEventListener('hashchange',function(){ location.reload(); });
 (function(){
@@ -61,7 +62,16 @@ window.addEventListener('hashchange',function(){ location.reload(); });
   }
   function bad(t){ app.innerHTML='<div class="err">'+esc(t||'카드 주소가 잘렸거나 잘못되었어요.')+'<br>선생님께 받은 주소나 QR을 다시 열어 주세요.</div>'; }
   function post(url,fn,args){ return fetch(url,{method:'POST',body:JSON.stringify({fn:fn,args:args})}).then(function(r){ return r.json(); }).then(function(j){ if(!j.ok) throw new Error(j.error); return j.data; }); }
-  var Q=new URLSearchParams(location.search), c=Q.get('c'), k=Q.get('k'), t=Q.get('t');
+  var Q=new URLSearchParams(location.search), c=Q.get('c'), k=Q.get('k'), t=Q.get('t'), f=Q.get('f');
+  function fromServer(x){ var a=JSON.parse(x.a||'{}'); show({n:x.n,r:x.r,s:(a.s||[]).join(''),ro:(a.roles||[]).map(function(r){ return STR.roles.indexOf(r); }),me:a.me,m:x.m}); }
+  if(f){
+    // 구글 로그인 방식 반: 주소 끝 10글자로 이 학생 카드 하나만 풀어요
+    var fm=String(f).match(/^([a-z0-9]{8})-([A-Za-z0-9]{10})$/);
+    if(!fm||!window.CLOUD||!window.crypto||!crypto.subtle){ bad(); return; }
+    app.innerHTML='<div class="err">카드를 불러오는 중이에요...</div>';
+    CLOUD.cardOpen(fm[1],fm[2]).then(fromServer).catch(function(e){ bad(e&&e.message); });
+    return;
+  }
   if(c||(k&&t)){
     // 짧은 주소: 반 코드(또는 시트 키)로 선생님 시트를 찾아 이 학생 카드 하나만 받아 옴
     app.innerHTML='<div class="err">카드를 불러오는 중이에요...</div>';
@@ -70,7 +80,7 @@ window.addEventListener('hashchange',function(){ location.reload(); });
     var REG=(window.REGISTRY_URL||'').trim();
     (m?post(REG,'resolve',[m[1]]):Promise.resolve(k)).then(function(key){
       return post('https://script.google.com/macros/s/'+key+'/exec','getCard',[m?m[2]:t]);
-    }).then(function(x){ var a=JSON.parse(x.a||'{}'); show({n:x.n,r:x.r,s:(a.s||[]).join(''),ro:(a.roles||[]).map(function(r){ return STR.roles.indexOf(r); }),me:a.me,m:x.m}); })
+    }).then(fromServer)
     .catch(function(e){ bad(e&&e.message); });
     return;
   }

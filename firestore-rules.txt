@@ -1,0 +1,54 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signed() { return request.auth != null; }
+    function teacher() { return request.auth != null && request.auth.token.firebase.sign_in_provider == 'google.com'; }
+    function owner(cid) { return teacher() && get(/databases/$(db)/documents/classes/$(cid)).data.owner == request.auth.uid; }
+
+    match /classes/{cid} {
+      allow get: if signed();
+      allow list: if teacher() && resource.data.owner == request.auth.uid;
+      allow create: if teacher() && request.resource.data.owner == request.auth.uid;
+      allow update: if teacher() && resource.data.owner == request.auth.uid && request.resource.data.owner == request.auth.uid;
+      allow delete: if teacher() && resource.data.owner == request.auth.uid;
+
+      match /priv/{d} {
+        allow read, write: if owner(cid);
+      }
+      match /pub/{d} {
+        allow get: if signed();
+        allow list, write: if owner(cid);
+      }
+      match /codes/{h} {
+        allow get: if signed();
+        allow list, write: if owner(cid);
+      }
+      match /cards/{id} {
+        allow get: if true;
+        allow list, write: if owner(cid);
+      }
+      match /rounds/{rid} {
+        allow read: if signed();
+        allow write: if owner(cid);
+
+        match /resp/{sid} {
+          allow read, delete: if owner(cid);
+          allow create: if signed()
+            && get(/databases/$(db)/documents/classes/$(cid)/rounds/$(rid)).data.status == '진행중'
+            && request.resource.data.keys().hasOnly(['h', 't', 'rel', 'praise', 'conflict', 'box'])
+            && request.resource.data.h is string && request.resource.data.h.size() == 32
+            && get(/databases/$(db)/documents/classes/$(cid)/codes/$(request.resource.data.h)).data.sid == sid
+            && request.resource.data.rel is map && request.resource.data.rel.size() <= 100
+            && request.resource.data.praise is list && request.resource.data.praise.size() <= 10
+            && request.resource.data.conflict is list && request.resource.data.conflict.size() <= 10
+            && request.resource.data.box is map && request.resource.data.box.ct is string && request.resource.data.box.ct.size() < 60000;
+        }
+        match /done/{sid} {
+          allow get: if signed();
+          allow list, delete: if owner(cid);
+          allow create: if signed() && existsAfter(/databases/$(db)/documents/classes/$(cid)/rounds/$(rid)/resp/$(sid));
+        }
+      }
+    }
+  }
+}
