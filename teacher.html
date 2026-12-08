@@ -286,7 +286,7 @@
 <script>
 var KEY_NAME='7942_tkey';
 /* ───── 연결 (GitHub 화면 ↔ 선생님 시트 껍데기) ───── */
-var APP_VER='2.8.0', NEED_SHELL=1;
+var APP_VER='2.8.1', NEED_SHELL=1;
 var Q=new URLSearchParams(location.search);
 var DEMO_MODE=Q.has('demo');
 var IS_GAS=!DEMO_MODE;
@@ -575,14 +575,14 @@ function fillClassCode(){
   get.then(show).catch(function(e){ el.innerHTML='<div class="card" style="background:#f7f6f2;margin:10px 0 0"><span class="err">'+esc(e.message||e)+'</span></div>'; });
   function show(code){
     if(!code){
-      el.innerHTML='<div class="card" style="background:#f7f6f2;margin:10px 0 0"><b>반 코드</b><div class="sub">안내장에 주소를 손으로 적어 줄 때 편해요. 학생은 7942 주소에 들어가 반 코드 5자리를 넣으면 우리 반으로 들어와요.</div><button class="btn main sm" id="ccMake" style="margin-top:8px">반 코드 만들기</button></div>';
+      el.innerHTML='<div class="card" style="background:#f7f6f2;margin:10px 0 0"><b>반 코드</b><div class="sub">안내장에 주소를 손으로 적어 줄 때 편해요. 학생은 7942 주소에 들어가 반 코드 5자리를 넣으면 우리 반으로 들어오고, 그다음 학생마다 다른 <b>내 코드 4자리</b>를 넣어요.</div><button class="btn main sm" id="ccMake" style="margin-top:8px">반 코드 만들기</button></div>';
       document.getElementById('ccMake').onclick=function(){ this.disabled=true; this.textContent='만드는 중...';
         (IS_GAS?rawCall(REG,'register',[apiKey()]):Promise.resolve(T.demoCC='48271')).then(show).catch(function(e){ toast(e.message||e); fillClassCode(); }); };
       return;
     }
     var line=shortAddr()+'  반 코드 '+code;
     el.innerHTML='<div class="card" style="background:#f7f6f2;margin:10px 0 0"><b>반 코드</b><div style="font-size:38px;font-weight:900;letter-spacing:8px;color:var(--main);margin:2px 0">'+esc(code)+'</div>'+
-      '<div class="sub">안내장에는 이렇게 적어 주세요</div><div style="font-size:16px;font-weight:700;margin:4px 0 8px">'+esc(shortAddr())+' &nbsp;·&nbsp; 반 코드 '+esc(code)+'</div>'+
+      '<div class="sub" style="margin-bottom:6px"><b>코드가 두 가지예요.</b> 반 코드(5자리)는 우리 반으로 들어오는 문이고, 학생마다 다른 내 코드(4자리)는 [학생 명단] 탭의 코드 카드에 있어요. QR이나 긴 주소로 들어오면 반 코드 없이 바로 4자리 화면이 나와요.</div><div class="sub">안내장에는 이렇게 적어 주세요</div><div style="font-size:16px;font-weight:700;margin:4px 0 8px">'+esc(shortAddr())+' &nbsp;·&nbsp; 반 코드 '+esc(code)+'</div>'+
       '<button class="btn sm" id="ccCopy">안내 문구 복사</button> <button class="btn sm warn" id="ccNew">반 코드 바꾸기</button></div>';
     document.getElementById('ccCopy').onclick=function(){ try{ navigator.clipboard.writeText(line); toast('복사했어요'); }catch(e){ toast(line); } };
     document.getElementById('ccNew').onclick=function(){

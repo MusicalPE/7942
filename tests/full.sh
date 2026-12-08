@@ -23,5 +23,7 @@ pkill -f gasmock.js
 (node gasmock.js $ROOT/shell/Code.gs 8799 > /tmp/m1.log 2>&1 &); (node gasmock.js $ROOT/registry/Code.gs 8798 > /tmp/m2.log 2>&1 &); sleep 1.5
 run share-seed python3 tshare.py
 run share-link python3 tshare2.py
+run code-guide python3 tcode.py
+grep -q "CODE ALL PASS" /tmp/reg_code-guide.log || { echo "FAIL code-guide"; fail=1; }
 pkill -f gasmock.js; pkill -f "http.server 880"
 [ $fail = 0 ] && echo "ALL PASS" || echo "SOME FAILED"
