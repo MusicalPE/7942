@@ -286,7 +286,7 @@
 <script>
 var KEY_NAME='7942_tkey';
 /* ───── 연결 (GitHub 화면 ↔ 선생님 시트 껍데기) ───── */
-var APP_VER='2.8.1', NEED_SHELL=1;
+var APP_VER='2.9.0', NEED_SHELL=1;
 var Q=new URLSearchParams(location.search);
 var DEMO_MODE=Q.has('demo');
 var IS_GAS=!DEMO_MODE;
@@ -735,6 +735,23 @@ function seatSolve(M,o,avoid){
   }
   return best||[];
 }
+/* ───────── 명당!으로 보내기 ─────────
+   이름은 넣지 않고 번호와 관계만 담아요. 명당! 설정 → 조건에서 이 파일(또는 글)을 넣으면 자리 조건이 채워져요. */
+function md7942Export(A){
+  var studs=A.studs, byId={}; studs.forEach(function(s){ byId[s.id]=s; });
+  var L=['7942-MYEONGDANG,1,'+(((round()||{}).name)||'').replace(/[,\n]/g,' ')];
+  studs.forEach(function(a){ var r=A.resp[a.id]; if(!r) return;
+    studs.forEach(function(b){ if(a.id===b.id) return; var v=r.rel[b.id]; if(v==='o'||v==='t'||v==='x') L.push('R,'+a.no+','+b.no+','+v); });
+    (r.conflict||[]).forEach(function(p){ if(byId[p.id]) L.push('C,'+a.no+','+byId[p.id].no); });
+  });
+  seatLoad('sep').forEach(function(p){ if(byId[p[0]]&&byId[p[1]]) L.push('S,'+byId[p[0]].no+','+byId[p[1]].no); });
+  studs.forEach(function(s){ var x=A.st[s.id]; L.push('N,'+s.no+','+x.rO+','+(A.n>=3&&(x.rO<=1||x.flags.length)?1:0)+','+(x.responded?1:0)); });
+  var text=L.join('\n');
+  modal('<h2>명당!으로 보내기</h2><div class="sub">학생 <b>이름은 넣지 않고 번호와 관계(○△X)만</b> 담았어요. 명당!의 설정 → 조건 → "7942 결과 불러오기"에서 이 파일을 올리거나, 글을 복사해 붙여 넣으세요. 명당! 명단의 번호와 7942 명단의 번호가 같아야 해요.</div>'+
+    '<textarea id="mdTx" readonly style="width:100%;height:120px;margin-top:10px;font-size:12px">'+esc(text)+'</textarea>',
+    [['닫기'],['복사하기',function(){ var t=document.getElementById('mdTx'); t.select(); try{ navigator.clipboard.writeText(text); }catch(e){ document.execCommand('copy'); } toast('복사했어요'); return false; }],
+     ['파일로 받기',function(){ try{ var bl=new Blob(['\ufeff'+text],{type:'text/plain'}), u=URL.createObjectURL(bl), el=document.createElement('a'); el.href=u; el.download='7942_명당_관계.txt'; document.body.appendChild(el); el.click(); setTimeout(function(){ URL.revokeObjectURL(u); el.remove(); },500); toast('파일로 받았어요'); }catch(e){ toast('파일로 받지 못했어요. 복사하기를 써 주세요'); } },'main']]);
+}
 function seatPairInfo(M,i,j){
   var a=M.studs[i], b=M.studs[j], v1=M.rel(a,b), v2=M.rel(b,a), h=M.hard[i][j];
   if(h) return {cls:'bad',t:h};
@@ -853,7 +870,7 @@ function vSeats(v){
       '<div class="names">'+seps.map(function(p,k){ return '<span>'+esc((nameOf[p[0]]||'?')+' ↔ '+(nameOf[p[1]]||'?'))+' <a href="#" data-sep="'+k+'">빼기</a></span>'; }).join('')+'</div></details>'+
     '<details style="margin-top:6px"><summary><b>이번에 빼고 짤 학생</b> <span class="sub">결석·따로 앉는 학생 ('+Object.keys(o.out).filter(function(k){return o.out[k];}).length+')</span></summary>'+
       '<div class="names" style="margin-top:6px">'+A.studs.map(function(s){ return '<label class="outchip"><input type="checkbox" data-out="'+s.id+'"'+(o.out[s.id]?' checked':'')+'> '+esc(nameOf[s.id])+'</label>'; }).join('')+'</div></details>'+
-    '<div class="row" style="margin-top:10px"><button class="btn main" id="sGo">'+(o.res?'다시 추천받기':'추천받기')+'</button>'+(o.res?'<button class="btn" id="sAlt">다른 안 보기</button><button class="btn" id="sKeep">이 자리로 정하기</button><button class="btn" id="sPr">인쇄</button>':'')+'</div>'+
+    '<div class="row" style="margin-top:10px"><button class="btn main" id="sGo">'+(o.res?'다시 추천받기':'추천받기')+'</button>'+'<button class="btn" id="sMd" title="이름 없이 번호와 관계만 담아 명당!(자리 정하기 앱)으로 보내요">명당!으로 보내기</button>'+(o.res?'<button class="btn" id="sAlt">다른 안 보기</button><button class="btn" id="sKeep">이 자리로 정하기</button><button class="btn" id="sPr">인쇄</button>':'')+'</div>'+
     (A.n<Math.max(2,Math.round(A.studs.length/2))?'<div class="err" style="margin-top:6px">아직 응답이 '+A.n+'명뿐이에요. 응답이 적으면 추천도 덜 정확해요.</div>':'')+
   '</div>';
   if(o.res){
@@ -889,6 +906,7 @@ function vSeats(v){
     o.res={groups:best.map(function(g){ return g.map(function(i){ return M.studs[i].id; }); })}; o.pick=null; draw();
   }
   $('sGo').onclick=function(){ run(false); };
+  $('sMd').onclick=function(){ md7942Export(A); };
   if($('sAlt')) $('sAlt').onclick=function(){ run(true); };
   if($('sPr')) $('sPr').onclick=function(){ window.print(); };
   if($('sKeep')) $('sKeep').onclick=function(){ var hs=seatLoad('seathist'); hs.push({at:Date.now(),groups:o.res.groups}); seatSave('seathist',hs.slice(-6)); toast('이 자리를 기억했어요. 다음 추천 때 겹치지 않게 할게요'); draw(); };
