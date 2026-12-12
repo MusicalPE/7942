@@ -1,5 +1,5 @@
 # 구글 로그인 방식(파이어베이스) 흐름 시험 — 저장소는 시험용(?fmock, 이 브라우저 안)으로 바꿔서 돌려요.
-# 반 만들기 → 복구 열쇠 → 명단·회차 → 학생 제출 → 선생님이 풀어 보기 → 다시 열기 → 복구 열쇠 로그인 → 비밀번호 바꾸기
+# 반 만들기(비밀번호 없음) → 명단·회차 → 학생 제출 → 선생님이 풀어 보기 → 새로 고침 → 반 파일로 다른 기기에서 열기 → 명단 고치면 주소 바뀜
 # → 새 주소 만들기 → 강점 카드 짧은 주소 → 분석표 내려받기 → 마감 뒤 제출 막기 → 반 지우기
 import asyncio, json
 from playwright.async_api import async_playwright
@@ -16,15 +16,10 @@ async def main():
         await t.goto(B+'teacher.html?fmock'); await t.wait_for_timeout(800)
         ck('처음 화면에 두 방식', await t.locator('#gcl').count()==1 and await t.locator('#wurl').count()==1)
         await t.click('#gcl'); await t.wait_for_selector('#clsNew'); await t.click('#clsNew')
-        await t.fill('#clsLb','5학년 2반'); await t.fill('#clsPw','pw123'); await t.fill('#clsPw2','pw123'); await t.click('#clsGo')
-        ck('짧은 비밀번호 막기', '6자 이상' in await t.inner_text('.err'))
-        await t.fill('#clsPw','pw123456'); await t.fill('#clsPw2','pw123456'); await t.click('#clsGo')
-        await t.wait_for_selector('#rcBox',timeout=30000)
-        rc=(await t.inner_text('#rcBox')).strip(); href=await t.get_attribute('#rcMail','href')
-        ck('복구 열쇠 모양', len(rc)==24 and rc.count('-')==4, rc)
-        ck('메일 새 편지 주소', href.startswith('https://mail.google.com/mail/?view=cm') and rc in __import__('urllib.parse').parse.unquote(href) and 'pw123456' not in href)
-        ck('보관 확인 전에는 시작 못 함', await t.is_disabled('#rcGo'))
-        await t.check('#rcOk'); await t.click('#rcGo'); await t.wait_for_selector('#lgo',timeout=15000)
+        ck('비밀번호 칸 없음', await t.locator('#clsPw').count()==0)
+        await t.click('#clsGo'); ck('반 이름 빈칸 막기', '반 이름' in await t.inner_text('.err'))
+        await t.fill('#clsLb','5학년 2반'); await t.click('#clsGo')
+        await t.wait_for_selector('#lgo',timeout=20000); ck('반 만들고 바로 들어감(명단 탭)', await t.evaluate("()=>T.tab")=='roster')
         r=await t.evaluate(JS_CALL,['saveRoster','x',[{'no':1,'name':'김하늘','gender':'여'},{'no':2,'name':'박도윤','gender':'남'},{'no':3,'name':'이서아','gender':'여'},{'no':4,'name':'최민준','gender':'남'}]])
         ck('명단 저장', 'ok' in r and len(r['ok'])==4 and all(len(s['code'])==4 for s in r['ok']), str(r)[:200]); roster=r['ok']
         r=await t.evaluate(JS_CALL,['createRound','x','1회차']); ck('회차 만들기', 'ok' in r and r['ok'][-1]['status']=='진행중', str(r)[:200]); rid=r['ok'][-1]['id']
@@ -33,7 +28,8 @@ async def main():
         ck('학생용 주소 모양', '?f='+cid+'#' in url, url)
         ck('시트 열기 단추 없음', await t.locator('text=시트 열기').count()==0)
         raw=await t.evaluate("()=>localStorage.getItem('7942_fmock_db')")
-        ck('서버 자료에 이름·코드 원문 없음', all(s['name'] not in raw and '"'+s['code']+'"' not in raw for s in roster))
+        ck('서버 자료에 이름·코드 원문 없음', all(s['name'] not in raw and '"'+s['code']+'"' not in raw for s in roster) and '김하늘' not in raw)
+        ck('학생 주소에 이름이 # 뒤에만', '#' in url and '김' not in url.split('#')[0])
         # 학생 제출
         s=await c.new_page(); s.on('pageerror',lambda e: errs.append('S '+str(e))); await s.set_viewport_size({'width':390,'height':844})
         await s.goto(url); await s.wait_for_timeout(1000)
@@ -67,14 +63,35 @@ async def main():
         # 관계표 탭이 그려지는지
         await t.evaluate("()=>{ T.data={}; return loadRound(T.rid).then(function(){ T.tab='matrix'; draw(); }); }"); await t.wait_for_timeout(500)
         ck('관계표에 이름', '김하늘' in await t.inner_text('#view'))
-        # 새로 고침: 비밀번호 다시 안 묻기
+        # 새로 고침: 비밀번호 없이 바로
         await t.reload(); await t.wait_for_selector('#lgo',timeout=15000); ck('새로 고침 뒤 바로 열림', await t.evaluate("()=>T.roster.length")==4)
-        # 로그아웃 → 틀린 비밀번호 → 복구 열쇠
-        await t.click('#lgo'); await t.wait_for_selector('#pw'); await t.fill('#pw','wrongpw'); await t.click('#lg'); await t.wait_for_timeout(2500)
-        ck('틀린 비밀번호 안내', '맞지 않아요' in await t.inner_text('.err'))
-        await t.fill('#pw',rc.lower()); await t.click('#lg'); await t.wait_for_selector('#lgo',timeout=20000); ck('복구 열쇠로 들어가기', True)
-        r=await t.evaluate(JS_CALL,['changePassword','x',rc,'newpw789']); ck('복구 열쇠로 비밀번호 바꾸기', r.get('ok') is True, str(r))
-        await t.click('#lgo'); await t.wait_for_selector('#pw'); await t.fill('#pw','newpw789'); await t.click('#lg'); await t.wait_for_selector('#lgo',timeout=20000); ck('새 비밀번호로 들어가기', True)
+        # 반 파일 내려받기 → 다른 기기(새 창)에서 가져오기
+        await t.evaluate("()=>{ T.tab='settings'; draw(); }"); await t.wait_for_timeout(300)
+        async with t.expect_download() as dl: await t.click('#clsFile')
+        ff=await dl.value; fpath=await ff.path(); ftxt=open(fpath,encoding='utf-8').read()
+        ck('반 파일 내려받기', ff.suggested_filename.endswith('.json') and '김하늘' in ftxt, ff.suggested_filename)
+        t2=await c.new_page(); t2.on('pageerror',lambda e: errs.append('T2 '+str(e)))
+        await t2.goto(B+'teacher.html?fmock'); await t2.wait_for_timeout(500)
+        saved=await t2.evaluate("()=>{ const o={}; for(const k of Object.keys(localStorage)) if(k.indexOf('7942_fcls_')===0){ o[k]=localStorage.getItem(k); localStorage.removeItem(k);} return o; }")
+        await t2.evaluate("()=>{ localStorage.removeItem('7942_mode'); localStorage.removeItem('7942_fcid'); localStorage.removeItem('7942_ttok'); }")
+        await t2.reload(); await t2.wait_for_timeout(500); await t2.click('#gcl'); await t2.wait_for_selector('#clsNew')
+        ck('명단 없는 기기 표시', '이 기기에는 명단 없음' in await t2.inner_text('#root'))
+        await t2.click('[data-cid]'); await t2.wait_for_selector('#impF'); ck('명단 없음 안내 화면', '반 파일 가져오기' in await t2.inner_text('#root'))
+        async with t2.expect_file_chooser() as fc: await t2.click('#impF')
+        await (await fc.value).set_files(fpath); await t2.wait_for_selector('#lgo',timeout=20000)
+        ck('반 파일로 다른 기기에서 열림', await t2.evaluate("()=>T.roster.map(s=>s.name).join()")=='김하늘,박도윤,이서아,최민준')
+        r=await t2.evaluate(JS_CALL,['getRoundData','x',rid]); ck('다른 기기에서도 주관식 풀림', (r.get('ok') or {}).get('responses',[{}])[0].get('message')=='고맙습니다', str(r)[:200])
+        await t2.close()
+        await t.evaluate("(o)=>{ for(const k in o) localStorage.setItem(k,o[k]); }", saved)
+        # 로그아웃하면 반 목록으로, 다시 누르면 바로
+        await t.reload(); await t.wait_for_selector('#lgo',timeout=15000)
+        await t.click('#lgo'); await t.wait_for_selector('#clsNew'); await t.click('[data-cid]'); await t.wait_for_selector('#lgo',timeout=15000); ck('로그아웃 뒤 반 목록에서 다시 열기', True)
+        # 명단을 고치면 주소가 바뀌고 예전 주소는 안내
+        r=await t.evaluate(JS_CALL,['saveRoster','x',[dict(id=s_['id'],no=s_['no'],name=s_['name'],gender=s_['gender']) for s_ in roster]+[{'no':5,'name':'정우진','gender':'남'}]])
+        url1=await t.evaluate("()=>T.url"); ck('명단을 고치면 주소가 바뀜', url1!=url and '정우진' not in url1)
+        r=await s.evaluate(JS_CALL,['studentLogin',roster[1]['code']]); ck('예전 주소는 새 QR 안내', '주소가 바뀌었어요' in r.get('err',''), str(r)[:120])
+        url=url1; await s.goto(url); await s.wait_for_timeout(800)
+        r=await s.evaluate(JS_CALL,['studentLogin',roster[1]['code']]); ck('새 주소에 새 친구가 보임', any(f['name']=='정우진' for f in r.get('ok',{}).get('friends',[])), str(r)[:150])
         # 마감 전에 3번 학생이 들어와 있다가, 마감 뒤 제출
         r3=await s.evaluate(JS_CALL,['studentLogin',roster[2]['code']]); tok3=r3['ok']['token']
         # 새 주소 만들기
@@ -109,6 +126,7 @@ async def main():
         await t.evaluate("()=>{ T.tab='settings'; draw(); }"); await t.wait_for_timeout(300); await t.click('#clsDel'); await t.fill('#clsDelOk','지우기'); await t.click('#modalBox .row button.warn')
         await t.wait_for_selector('#clsNew',timeout=15000); raw=await t.evaluate("()=>localStorage.getItem('7942_fmock_db')")
         ck('반 지우기 뒤 서버에 남은 것 없음', 'classes/' not in raw, raw[:200]); ck('내 반 목록이 비어 있음', '아직 만든 반이 없어요' in await t.inner_text('#root'))
+        ck('이 기기 명단도 지워짐', await t.evaluate("()=>Object.keys(localStorage).filter(k=>k.indexOf('7942_fcls_')===0).length")==0)
         # 처음 화면으로 돌아가면 시트 방식 그대로
         await t.click('#clsBack'); await t.wait_for_selector('#wurl'); ck('처음 화면으로', await t.evaluate("()=>!CM()"))
         ck('화면 오류 없음', not errs, str(errs)[:300])

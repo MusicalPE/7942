@@ -16,8 +16,7 @@ service cloud.firestore {
         allow read, write: if owner(cid);
       }
       match /pub/{d} {
-        allow get: if signed();
-        allow list, write: if owner(cid);
+        allow read, write: if owner(cid);
       }
       match /codes/{h} {
         allow get: if signed();

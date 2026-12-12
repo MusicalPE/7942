@@ -158,7 +158,7 @@
 <script>
 var KEY_NAME='7942_key';
 /* ───── 연결 (GitHub 화면 ↔ 선생님 시트 껍데기) ───── */
-var APP_VER='2.9.0', NEED_SHELL=1;
+var APP_VER='2.10.0', NEED_SHELL=1;
 var Q=new URLSearchParams(location.search);
 var DEMO_MODE=Q.has('demo');
 var IS_GAS=!DEMO_MODE;
@@ -167,7 +167,7 @@ function lsSet(k,v){ try{ if(v==null) localStorage.removeItem(k); else localStor
 function lsGet(k){ try{ return localStorage.getItem(k)||''; }catch(e){ return ''; } }
 /* 구글 로그인 방식 반: 주소가 ?f=반코드#주소열쇠 — 열쇠는 이 기기에만 두고 주소창에서는 지워요 */
 (function(){ if(!window.CLOUD) return; var f=Q.get('f'), h=location.hash.slice(1);
-  if(f){ if(/^[a-z0-9]{8}$/.test(f)&&h){ CLOUD.stuSet(f,h); lsSet(KEY_NAME,null); } try{ history.replaceState(null,'',location.pathname); }catch(e){} }
+  if(f){ if(/^[a-z0-9]{8}$/.test(f)&&CLOUD.stuOk(h)){ CLOUD.stuSet(f,h); lsSet(KEY_NAME,null); } try{ history.replaceState(null,'',location.pathname); }catch(e){} }
   else if(keyFrom(Q.get('k'))) CLOUD.stuSet(null); })();
 function SM(){ return !DEMO_MODE && !!window.CLOUD && !!CLOUD.stu(); }
 function apiKey(){ if(SM()) return 'fb-'+CLOUD.stu().c; var k=keyFrom(Q.get('k')); if(k){ lsSet(KEY_NAME,k); return k; } return keyFrom(lsGet(KEY_NAME)); }
